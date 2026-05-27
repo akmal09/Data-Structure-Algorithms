@@ -1,0 +1,87 @@
+### Todo List REST API
+### Base URL: http://localhost:8080/web-app
+
+@baseUrl = http://localhost:8080/web-app
+
+### ─────────────────────────────────────
+### GET all todos
+### ─────────────────────────────────────
+
+GET {{baseUrl}}/api/todos
+Accept: application/json
+
+### ─────────────────────────────────────
+### GET single todo by ID
+### ─────────────────────────────────────
+
+GET {{baseUrl}}/api/todos/1
+Accept: application/json
+
+### ─────────────────────────────────────
+### GET todo that does not exist (404)
+### ─────────────────────────────────────
+
+GET {{baseUrl}}/api/todos/999
+Accept: application/json
+
+### ─────────────────────────────────────
+### POST create new todo
+### ─────────────────────────────────────
+
+POST {{baseUrl}}/api/todos
+Content-Type: application/json
+
+{
+  "title": "Buy lalala",
+  "completed": false
+}
+
+### ─────────────────────────────────────
+### POST create another todo
+### ─────────────────────────────────────
+
+POST {{baseUrl}}/api/todos
+Content-Type: application/json
+
+{
+  "title": "Read a book",
+  "completed": false
+}
+
+### ─────────────────────────────────────
+### PUT update todo (mark as completed)
+### ─────────────────────────────────────
+
+PUT {{baseUrl}}/api/todos/1
+Content-Type: application/json
+
+{
+  "title": "Learn Java Servlet",
+  "completed": true
+}
+
+### ─────────────────────────────────────
+### PUT update todo that does not exist (404)
+### ─────────────────────────────────────
+
+PUT {{baseUrl}}/api/todos/999
+Content-Type: application/json
+
+{
+  "title": "Ghost todo",
+  "completed": false
+}
+
+### ─────────────────────────────────────
+### DELETE todo by ID
+### ─────────────────────────────────────
+
+DELETE {{baseUrl}}/api/todos/2
+Accept: application/json
+
+### ─────────────────────────────────────
+### DELETE todo that does not exist (404)
+### ─────────────────────────────────────
+
+DELETE {{baseUrl}}/api/todos/999
+Accept: application/json
