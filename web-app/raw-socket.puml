@@ -1,0 +1,248 @@
+@startuml Raw Socket - Overview
+title Raw Java Socket — Component Overview
+
+skinparam componentStyle rectangle
+skinparam BackgroundColor #FAFAFA
+skinparam ArrowThickness 2
+
+actor "Client\n(Browser/Postman)" as Client
+
+package "Java Application (JVM)" {
+
+    component "ServerSocket\nbind(:8080)" as SS #LightBlue
+    component "Socket\n(per connection)" as S #LightGreen
+
+    package "Developer must implement manually" #LightCoral {
+        component "HTTP Request Parser\n─────────────────\nread raw text line by line\nextract method, path, headers\nread body bytes" as Parser
+        component "Business Logic\n─────────────────\nif GET → query data\nif POST → save data\nif PUT → update data\nif DELETE → remove data" as Logic
+        component "HTTP Response Writer\n─────────────────\nwrite status line\nwrite headers\nwrite blank line\nwrite body" as Writer
+    }
+}
+
+Client --> SS : TCP connect\nport 8080
+SS --> S : accept()\nnew Socket per client
+S --> Parser : InputStream\n(raw bytes)
+Parser --> Logic : method, path,\nheaders, body
+Logic --> Writer : result data
+Writer --> S : OutputStream\n(raw bytes)
+S --> Client : raw HTTP response
+
+note bottom of Parser
+  "GET /api/todos HTTP/1.1\r\n"
+  "Host: localhost:8080\r\n"
+  "Accept: application/json\r\n"
+  "\r\n"
+end note
+
+note bottom of Writer
+  "HTTP/1.1 200 OK\r\n"
+  "Content-Type: application/json\r\n"
+  "Content-Length: 45\r\n"
+  "\r\n"
+  "[{\"id\":1,\"title\":\"Learn Java\"}]"
+end note
+@enduml
+
+' ─────────────────────────────────────────────────────────
+
+@startuml Raw Socket - Request Flow
+title Raw Java Socket — Incoming Request Flow
+
+skinparam sequenceArrowThickness 2
+skinparam sequenceBoxBackgroundColor #F0F0F0
+
+actor "Client" as Client
+
+box "Java ServerSocket" #LightBlue
+    participant "ServerSocket\n:8080" as SS
+    participant "Socket" as Sock
+end box
+
+box "Developer Code (manual)" #LightCoral
+    participant "InputStream\nReader" as IS
+    participant "Request\nParser" as Parser
+    participant "Business\nLogic" as BL
+    participant "OutputStream\nWriter" as OS
+end box
+
+== Connection Setup ==
+Client -> SS : TCP connect to :8080
+SS -> Sock : accept()\ncreates Socket object
+Sock --> Client : connection established
+
+== Reading Raw HTTP Request ==
+Client -> Sock : sends raw bytes:\n"POST /api/todos HTTP/1.1\r\nContent-Type: application/json\r\n\r\n{\"title\":\"Buy milk\"}"
+Sock -> IS : getInputStream()
+IS -> Parser : readLine() → "POST /api/todos HTTP/1.1"
+Parser -> Parser : split(" ")\n→ method = "POST"\n→ path   = "/api/todos"\n→ version = "HTTP/1.1"
+
+IS -> Parser : readLine() → "Host: localhost:8080"
+Parser -> Parser : parse header\nkey = "Host"\nvalue = "localhost:8080"
+
+IS -> Parser : readLine() → "Content-Type: application/json"
+Parser -> Parser : parse header\nkey = "Content-Type"\nvalue = "application/json"
+
+IS -> Parser : readLine() → "" (blank line)
+Parser -> Parser : blank line detected\n→ end of headers\n→ start reading body
+
+IS -> Parser : read(buffer) → "{\"title\":\"Buy milk\"}"
+Parser -> Parser : parse JSON manually\nor use a JSON library
+
+== Business Logic ==
+Parser -> BL : method="POST"\npath="/api/todos"\nbody={"title":"Buy milk"}
+BL -> BL : create new Todo\nassign id\nadd to list
+BL --> Parser : Todo{id:3, title:"Buy milk"}
+
+== Writing Raw HTTP Response ==
+Parser -> OS : getOutputStream()
+OS -> OS : write "HTTP/1.1 201 Created\r\n"
+OS -> OS : write "Content-Type: application/json\r\n"
+OS -> OS : write "Content-Length: 38\r\n"
+OS -> OS : write "\r\n"
+OS -> OS : write "{\"id\":3,\"title\":\"Buy milk\"}"
+OS -> Sock : flush()
+Sock --> Client : raw HTTP response bytes
+
+== Cleanup ==
+Sock -> Sock : close()
+
+note over IS, OS
+  Everything in the red box must be
+  written by the developer from scratch.
+  No framework, no helper classes.
+end note
+@enduml
+
+' ─────────────────────────────────────────────────────────
+
+@startuml Raw Socket - vs Servlet API
+title Raw Socket vs Servlet API — What Developer Writes
+
+skinparam BackgroundColor #FAFAFA
+skinparam ArrowThickness 2
+
+package "Raw Socket — Developer writes EVERYTHING" #FFD5D5 {
+    component "1. ServerSocket setup" as A1
+    component "2. TCP accept() loop" as A2
+    component "3. Read raw bytes from stream" as A3
+    component "4. Parse HTTP request line" as A4
+    component "5. Parse HTTP headers" as A5
+    component "6. Read request body" as A6
+    component "7. Route by method + path" as A7
+    component "8. Business logic" as A8
+    component "9. Write HTTP status line" as A9
+    component "10. Write response headers" as A10
+    component "11. Write response body" as A11
+    component "12. Close connection" as A12
+}
+
+package "Servlet API — Developer writes ONLY THIS" #D5FFD5 {
+    component "1. doGet() / doPost() /\n    doPut() / doDelete()" as B1
+    component "2. Business logic" as B2
+    component "3. resp.getWriter().print()" as B3
+}
+
+note bottom of A8
+  Servlet API handles
+  steps 1-7 and 9-12
+  automatically via
+  HttpServletRequest &
+  HttpServletResponse
+end note
+@enduml
+
+' ─────────────────────────────────────────────────────────
+
+@startuml Raw Socket - Client GET Request
+title Raw Socket — Client doing GET /api/todos
+
+skinparam sequenceArrowThickness 2
+skinparam sequenceMessageAlign left
+skinparam sequenceBoxBackgroundColor #F0F0F0
+
+actor "Client\n(Postman/Browser)" as Client
+
+box "Java ServerSocket :8080" #LightBlue
+    participant "ServerSocket" as SS
+    participant "Socket" as Sock
+    participant "InputStream" as IS
+    participant "OutputStream" as OS
+end box
+
+box "Developer Code (manual)" #LightCoral
+    participant "Request\nParser" as Parser
+    participant "Business\nLogic" as BL
+    participant "Response\nWriter" as Writer
+end box
+
+== Client initiates connection ==
+
+Client -> SS : TCP connect to :8080
+SS -> Sock : accept()
+Sock --> Client : connection established
+
+== Client sends GET request as raw text ==
+
+Client -> Sock : raw bytes
+
+note left of Client
+  What client sends:
+  ─────────────────────────────────────
+  GET /api/todos HTTP/1.1
+  Host: localhost:8080
+  Accept: application/json
+  Connection: keep-alive
+                              ← blank line (no body, this is GET)
+  ─────────────────────────────────────
+end note
+
+== Developer manually reads and parses ==
+
+Sock -> IS : getInputStream()
+IS -> Parser : readLine()\n→ "GET /api/todos HTTP/1.1"
+Parser -> Parser : split(" ")\n→ method = "GET"\n→ path   = "/api/todos"
+
+IS -> Parser : readLine()\n→ "Host: localhost:8080"
+IS -> Parser : readLine()\n→ "Accept: application/json"
+IS -> Parser : readLine()\n→ "" blank line
+Parser -> Parser : blank line = end of headers\nGET has no body → stop reading
+
+== Developer manually routes and runs logic ==
+
+Parser -> BL : method = "GET"\npath = "/api/todos"
+BL -> BL : if method == "GET"\n  if path == "/api/todos"\n    return all todos
+BL --> Writer : List<Todo>
+
+== Developer manually writes HTTP response ==
+
+Writer -> OS : getOutputStream()
+OS -> OS : write("HTTP/1.1 200 OK\r\n")
+OS -> OS : write("Content-Type: application/json\r\n")
+OS -> OS : write("Content-Length: 89\r\n")
+OS -> OS : write("\r\n")
+OS -> OS : write("[{\"id\":1,\"title\":\"Learn Java Servlet\",\"completed\":false},\n {\"id\":2,\"title\":\"Deploy to Tomcat\",\"completed\":false}]")
+OS -> Sock : flush()
+
+== Client receives raw response ==
+
+Sock --> Client : raw bytes
+
+note left of Client
+  What client receives:
+  ──────────────────────────────────────────────
+  HTTP/1.1 200 OK
+  Content-Type: application/json
+  Content-Length: 89
+
+  [
+    {"id":1,"title":"Learn Java Servlet",
+     "completed":false},
+    {"id":2,"title":"Deploy to Tomcat",
+     "completed":false}
+  ]
+  ──────────────────────────────────────────────
+  Client parses JSON and displays to user
+end note
+
+Sock -> Sock : close()
+@enduml
