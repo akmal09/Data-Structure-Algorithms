@@ -13,4 +13,13 @@
         <url-pattern>/api/todos/*</url-pattern>
     </servlet-mapping>
 
+    <servlet>
+        <servlet-name>TagServlet</servlet-name>
+        <servlet-class>com.example.servlet.TagServlet</servlet-class>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>TagServlet</servlet-name>
+        <url-pattern>/api/tags/*</url-pattern>
+    </servlet-mapping>
+
 </web-app>
