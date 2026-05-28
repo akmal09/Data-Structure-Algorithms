@@ -1,0 +1,147 @@
+@startuml Build Workflow
+title web-app Build Workflow
+
+skinparam ArrowThickness 2
+skinparam BackgroundColor #FAFAFA
+skinparam ActivityBackgroundColor #F0F0F0
+skinparam ActivityBorderColor #555555
+skinparam ActivityDiamondBackgroundColor #FFFACD
+
+start
+
+:Write source code in src/;
+
+note right
+  src/com/example/
+    model/     -> Todo.java, Tag.java
+    repository -> TodoRepository.java, TagRepository.java
+    servlet/   -> TodoServlet.java, TagServlet.java
+  web/WEB-INF/ -> web.xml
+end note
+
+:Compile with javac;
+
+note right
+  javac
+    -cp "lib/servlet-api.jar;lib/gson-2.10.1.jar"
+    -d out/classes
+    src/com/example/**/*.java
+end note
+
+:Output compiled .class files into out/classes/;
+
+note right
+  out/classes/com/example/
+    model/      -> Todo.class, Tag.class
+    repository/ -> TodoRepository.class, TagRepository.class
+    servlet/    -> TodoServlet.class, TagServlet.class
+end note
+
+:Create war-build/ folder structure;
+
+note right
+  mkdir war-build/WEB-INF/classes
+  mkdir war-build/WEB-INF/lib
+end note
+
+:Copy classes into war-build/WEB-INF/classes/;
+
+note right
+  xcopy /E out/classes war-build/WEB-INF/classes/
+end note
+
+:Copy web.xml into war-build/WEB-INF/;
+
+note right
+  copy web/WEB-INF/web.xml war-build/WEB-INF/web.xml
+end note
+
+:Copy gson.jar into war-build/WEB-INF/lib/;
+
+note right
+  copy lib/gson-2.10.1.jar war-build/WEB-INF/lib/
+
+  servlet-api.jar is NOT copied here
+  Tomcat already provides it at runtime
+end note
+
+:Package war-build/ into web-app.war;
+
+note right
+  cd war-build
+  jar cf ../web-app.war .
+end note
+
+:Copy web-app.war to Tomcat webapps/;
+
+note right
+  copy web-app.war C:/tomcat9/webapps/
+end note
+
+:Start Tomcat;
+
+note right
+  C:/tomcat9/bin/startup.bat
+end note
+
+:Tomcat unpacks WAR and loads Servlets;
+
+note right
+  Tomcat reads web.xml
+  Loads TodoServlet -> /api/todos/*
+  Loads TagServlet  -> /api/tags/*
+end note
+
+:App running at localhost:8080/web-app;
+
+stop
+
+@enduml
+
+' ─────────────────────────────────────────────────────────
+
+@startuml File Transformation
+title web-app File Transformation per Build Step
+
+skinparam ArrowThickness 2
+skinparam BackgroundColor #FAFAFA
+skinparam componentStyle rectangle
+
+component "Source Code\n.java files" as A #LightGreen
+component "Bytecode\n.class files" as B #LightBlue
+component "WAR Folder\nwar-build/" as C #LightYellow
+component "WAR Package\nweb-app.war" as D #LightCoral
+component "Tomcat\nwebapps/" as E #Lavender
+
+A --> B : javac\ncompiles
+B --> C : xcopy + mkdir\nassembles structure
+C --> D : jar cf\npackages into ZIP
+D --> E : copy to webapps\nTomcat unpacks
+
+note bottom of A
+  Human readable
+  source code
+end note
+
+note bottom of B
+  JVM readable
+  bytecode
+end note
+
+note bottom of C
+  WEB-INF/classes
+  WEB-INF/lib
+  WEB-INF/web.xml
+end note
+
+note bottom of D
+  Single deployable
+  file for Tomcat
+end note
+
+note bottom of E
+  Live app serving
+  HTTP on :8080
+end note
+
+@enduml

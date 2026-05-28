@@ -1,0 +1,201 @@
+@startuml Project Structure
+title web-app — Project Structure
+
+skinparam BackgroundColor #FAFAFA
+skinparam ArrowThickness 2
+skinparam componentStyle rectangle
+
+package "web-app/" {
+
+    package "src/com/example/" #LightGreen {
+        package "model/" {
+            component "Todo.java\n─────────────\nid: int\ntitle: String\ncompleted: boolean" as Todo
+            component "Tag.java\n─────────────\nid: int\nname: String\ncolor: String" as Tag
+        }
+        package "repository/" {
+            component "TodoRepository.java\n─────────────────\nfindAll()\nfindById()\nsave()\nupdate()\ndelete()" as TodoRepo
+            component "TagRepository.java\n─────────────────\nfindAll()\nfindById()\nsave()\nupdate()\ndelete()" as TagRepo
+        }
+        package "servlet/" {
+            component "TodoServlet.java\n─────────────────\ndoGet()\ndoPost()\ndoPut()\ndoDelete()" as TodoServlet
+            component "TagServlet.java\n─────────────────\ndoGet()\ndoPost()\ndoPut()\ndoDelete()" as TagServlet
+        }
+    }
+
+    package "web/WEB-INF/" #LightBlue {
+        component "web.xml\n──────────────────────\n/api/todos/* → TodoServlet\n/api/tags/*  → TagServlet" as WebXml
+    }
+
+    package "lib/" #LightYellow {
+        component "servlet-api.jar\n(from Tomcat)" as ServletJar
+        component "gson-2.10.1.jar\n(JSON)" as GsonJar
+    }
+
+    package "out/classes/" #FFEECC {
+        component "*.class files\n(compiled bytecode)" as Classes
+    }
+}
+
+TodoServlet --> Todo : uses
+TodoServlet --> TodoRepo : uses
+TagServlet --> Tag : uses
+TagServlet --> TagRepo : uses
+WebXml --> TodoServlet : routes to
+WebXml --> TagServlet : routes to
+ServletJar --> TodoServlet : extends HttpServlet
+GsonJar --> TodoServlet : Gson
+GsonJar --> TagServlet : Gson
+@enduml
+
+' ─────────────────────────────────────────────────────────
+
+@startuml Build Workflow
+title web-app — Build Workflow (Pure Java, No Maven)
+
+skinparam ActivityBackgroundColor #F0F0F0
+skinparam ActivityBorderColor #333333
+skinparam ArrowThickness 2
+
+start
+
+:Developer writes Java code\nsrc/com/example/**/*.java;
+
+:Run javac command\n──────────────────────────────\njavac -cp "lib\servlet-api.jar;lib\gson-2.10.1.jar"\n      -d out\classes\n      src\**\*.java;
+
+:Compiled .class files\ngenerated in out/classes/;
+
+:Assemble WAR folder structure\n─────────────────────────────────\nxcopy out\classes → war-build\WEB-INF\classes\ncopy web.xml     → war-build\WEB-INF\web.xml\ncopy gson.jar    → war-build\WEB-INF\lib\;
+
+note right
+  war-build/
+    └── WEB-INF/
+          ├── classes/   ← your code
+          ├── lib/       ← gson.jar only
+          └── web.xml    ← routing config
+
+  NOTE: servlet-api.jar is NOT
+  bundled — Tomcat already has it
+end note
+
+:Run jar command\n──────────────────────────\ncd war-build\njar cf ..\web-app.war .;
+
+:web-app.war created;
+
+:Copy WAR to Tomcat\n──────────────────────────────────\ncopy web-app.war C:\tomcat9\webapps\;
+
+:Start Tomcat\n──────────────────────────────\nC:\tomcat9\bin\startup.bat;
+
+:Tomcat auto-unpacks WAR\nand loads your Servlets;
+
+:App running at\nhttp://localhost:8080/web-app;
+
+stop
+@enduml
+
+' ─────────────────────────────────────────────────────────
+
+@startuml Runtime Workflow
+title web-app — Runtime Request Workflow
+
+skinparam sequenceArrowThickness 2
+skinparam sequenceBoxBackgroundColor #F9F9F9
+
+actor "Client" as Client
+
+box "Apache Tomcat :8080" #LightBlue
+    participant "HTTP\nConnector" as Conn
+    participant "web.xml\nRouter" as Router
+end box
+
+box "Your Servlets" #LightGreen
+    participant "TodoServlet" as TS
+    participant "TagServlet" as TagS
+end box
+
+box "Repositories\n(in-memory)" #LightYellow
+    participant "TodoRepository" as TR
+    participant "TagRepository" as TagR
+end box
+
+== Todo endpoints ==
+Client -> Conn : GET /api/todos
+Conn -> Router : match url-pattern
+Router -> TS : /api/todos/* → doGet()
+TS -> TR : findAll()
+TR --> TS : List<Todo>
+TS --> Client : 200 OK JSON
+
+Client -> Conn : POST /api/todos
+Conn -> Router : match url-pattern
+Router -> TS : /api/todos/* → doPost()
+TS -> TR : save(todo)
+TR --> TS : Todo created
+TS --> Client : 201 Created JSON
+
+== Tag endpoints ==
+Client -> Conn : GET /api/tags
+Conn -> Router : match url-pattern
+Router -> TagS : /api/tags/* → doGet()
+TagS -> TagR : findAll()
+TagR --> TagS : List<Tag>
+TagS --> Client : 200 OK JSON
+
+== Not found ==
+Client -> Conn : GET /api/todos/999
+Conn -> Router : match url-pattern
+Router -> TS : doGet()
+TS -> TR : findById(999)
+TR --> TS : Optional.empty()
+TS --> Client : 404 Not Found JSON
+@enduml
+
+' ─────────────────────────────────────────────────────────
+
+@startuml Layer Architecture
+title web-app — Layer Architecture
+
+skinparam BackgroundColor #FAFAFA
+skinparam ArrowThickness 2
+skinparam componentStyle rectangle
+
+actor "Client\n(Postman/Browser)" as Client
+
+package "Infrastructure Layer" #LightBlue {
+    component "Apache Tomcat\n(web server + servlet container)" as Tomcat
+    component "web.xml\n(URL routing config)" as WebXml
+}
+
+package "Servlet Layer" #LightGreen {
+    component "TodoServlet\n(handles /api/todos/*)" as TS
+    component "TagServlet\n(handles /api/tags/*)" as TagS
+}
+
+package "Repository Layer" #LightYellow {
+    component "TodoRepository\n(in-memory List<Todo>)" as TR
+    component "TagRepository\n(in-memory List<Tag>)" as TagR
+}
+
+package "Model Layer" #FFEECC {
+    component "Todo\n(id, title, completed)" as TodoM
+    component "Tag\n(id, name, color)" as TagM
+}
+
+package "Libraries" #EEEEEE {
+    component "servlet-api.jar\n(HttpServlet, Request, Response)" as SApi
+    component "gson-2.10.1.jar\n(JSON serialization)" as Gson
+}
+
+Client --> Tomcat : HTTP Request
+Tomcat --> WebXml : route by URL
+WebXml --> TS : /api/todos/*
+WebXml --> TagS : /api/tags/*
+TS --> TR : CRUD operations
+TagS --> TagR : CRUD operations
+TR --> TodoM : stores
+TagR --> TagM : stores
+TS ..> SApi : extends HttpServlet
+TS ..> Gson : toJson / fromJson
+TagS ..> SApi : extends HttpServlet
+TagS ..> Gson : toJson / fromJson
+Tomcat --> Client : HTTP Response
+@enduml
